@@ -868,7 +868,7 @@ def build_flutter_arch_manjaro(version, features):
     system2('HBB=`pwd`/.. FLUTTER=1 makepkg -f')
 
 
-def build_flutter_windows(version, features, skip_portable_pack):
+def build_flutter_windows(features, skip_portable_pack):
     if not skip_cargo:
         system2(f'cargo build --locked --features {features} --lib --release')
         if not os.path.exists("target/release/librustdesk.dll"):
@@ -881,22 +881,14 @@ def build_flutter_windows(version, features, skip_portable_pack):
                  flutter_build_dir_2)
     if skip_portable_pack:
         return
-    os.chdir('libs/portable')
-    system2('pip3 install -r requirements.txt')
-    system2(
-        f'python3 ./generate.py -f ../../{flutter_build_dir_2} -o . -e ../../{flutter_build_dir_2}/rustdesk.exe')
-    os.chdir('../..')
-    if os.path.exists('./rustdesk_portable.exe'):
-        os.replace('./target/release/rustdesk-portable-packer.exe',
-                   './rustdesk_portable.exe')
-    else:
-        os.rename('./target/release/rustdesk-portable-packer.exe',
-                  './rustdesk_portable.exe')
-    print(
-        f'output location: {os.path.abspath(os.curdir)}/rustdesk_portable.exe')
-    os.rename('./rustdesk_portable.exe', f'./rustdesk-{version}-install.exe')
-    print(
-        f'output location: {os.path.abspath(os.curdir)}/rustdesk-{version}-install.exe')
+    import tomllib
+    with open('branding/config.toml', 'rb') as source:
+        app = tomllib.load(source)['application']
+    bundle = Path(flutter_build_dir_2).resolve()
+    subprocess.run([sys.executable, 'generate.py', '-f', str(bundle),
+                    '-e', str(bundle / app['executable'])],
+                   cwd='libs/portable', check=True)
+    print(f"output location: {Path('target/release', app['portable']).resolve()}")
 
 
 def main():
@@ -943,7 +935,7 @@ def main():
         os.chdir('../../..')
 
         if flutter:
-            build_flutter_windows(version, features, args.skip_portable_pack)
+            build_flutter_windows(features, args.skip_portable_pack)
             return
         system2('cargo build --locked --release --features ' + features)
         # system2('upx.exe target/release/rustdesk.exe')

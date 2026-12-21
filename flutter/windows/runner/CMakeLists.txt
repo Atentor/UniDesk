@@ -1,6 +1,21 @@
 cmake_minimum_required(VERSION 3.14)
 project(runner LANGUAGES CXX)
 
+if(DEFINED ENV{UNIDESK_PYTHON})
+  set(Python3_EXECUTABLE "$ENV{UNIDESK_PYTHON}")
+endif()
+find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+get_filename_component(REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
+set(BRAND_SCRIPT "${REPO_ROOT}/scripts/windows_brand.py")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  "${BRAND_SCRIPT}" "${REPO_ROOT}/branding/config.toml" "${REPO_ROOT}/Cargo.toml" "${REPO_ROOT}/flutter/pubspec.yaml")
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${BRAND_SCRIPT}"
+  "${CMAKE_CURRENT_BINARY_DIR}/unidesk_brand.h" --target "${BINARY_NAME}.exe"
+  RESULT_VARIABLE brand_result)
+if(NOT brand_result EQUAL 0)
+  message(FATAL_ERROR "Falha ao gerar metadados do runner Windows")
+endif()
+
 # Define the application target. To change its name, change BINARY_NAME in the
 # top-level CMakeLists.txt, not the value here, or `flutter run` will no longer
 # work.
@@ -35,6 +50,7 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
+target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)

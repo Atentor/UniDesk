@@ -1247,8 +1247,8 @@ pub fn portable_service_logon_helper_paths() -> Option<(PathBuf, PathBuf)> {
         .home_dir()
         .join("AppData")
         .join("Local")
-        .join("rustdesk-sciter");
-    let dst = dir.join("rustdesk.exe");
+        .join(format!("{}-sciter", crate::distribution::NAME));
+    let dst = dir.join(format!("{}.exe", crate::distribution::NAME));
     Some((dir, dst))
 }
 
@@ -1332,8 +1332,6 @@ pub fn lock_screen() {
     }
 }
 
-const IS1: &str = "{54E86BC2-6C85-41F3-A9EB-1A94AC9B1F93}_is1";
-
 fn get_subkey(name: &str, wow: bool) -> String {
     let tmp = format!(
         "HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{}",
@@ -1349,14 +1347,6 @@ fn get_subkey(name: &str, wow: bool) -> String {
 fn get_valid_subkey() -> String {
     let app_name = crate::get_app_name();
     let subkey = format!("{HKLM_PREFIX}Software\\{app_name}\\InstallState\\{app_name}");
-    if !get_reg_of(&subkey, "InstallLocation").is_empty() {
-        return subkey;
-    }
-    let subkey = get_subkey(IS1, false);
-    if !get_reg_of(&subkey, "InstallLocation").is_empty() {
-        return subkey;
-    }
-    let subkey = get_subkey(IS1, true);
     if !get_reg_of(&subkey, "InstallLocation").is_empty() {
         return subkey;
     }
@@ -1539,7 +1529,7 @@ pub fn rename_exe_cmd(src_exe: &str, path: &str) -> ResultType<String> {
         .to_string_lossy()
         .to_string();
     let app_name = crate::get_app_name();
-    if src_exe_filename == format!("{app_name}.exe") {
+    if src_exe_filename.eq_ignore_ascii_case(&format!("{app_name}.exe")) {
         Ok("".to_owned())
     } else {
         Ok(format!(
@@ -1695,7 +1685,9 @@ pub fn install_me(options: &str, path: String, silent: bool, debug: bool) -> Res
         .to_str()
         .ok_or_else(|| anyhow!("Current executable path is not valid Unicode"))?
         .to_owned();
-    for value in [&path, &exe, &cur_exe] {
+    for value in [
+        path.as_str(), &exe, &cur_exe, crate::distribution::COMPANY, crate::distribution::WEBSITE,
+    ] {
         validate_install_value(value)?;
     }
     let config_path = Config::file();
@@ -1716,7 +1708,7 @@ pub fn install_me(options: &str, path: String, silent: bool, debug: bool) -> Res
         &format!("{app_name}.lnk"),
     )?;
     let (uninstall_shortcut_commands, uninstall_shortcut_file) = staged_shortcut_commands(
-        shortcut_bytes(&exe, Some("--uninstall"), Some("msiexec.exe"))?,
+        shortcut_bytes(&exe, Some("--uninstall"), shortcut_icon_location.as_deref())?,
         &format!("Uninstall {app_name}.lnk"),
     )?;
     let (tray_shortcut_commands, tray_shortcut_file) =
@@ -1814,6 +1806,7 @@ copy /Y \"{tmp_path}\\{app_name} Tray.lnk\" \"%PROGRAMDATA%\\Microsoft\\Windows\
 chcp 65001
 md \"{path}\"
 {copy_exe}
+{rename_exe}
 reg add {subkey} /f
 reg add {subkey} /f /v DisplayIcon /t REG_SZ /d \"{display_icon}\"
 reg add {subkey} /f /v DisplayName /t REG_SZ /d \"{app_name}\"
@@ -1821,7 +1814,8 @@ reg add {subkey} /f /v DisplayVersion /t REG_SZ /d \"{version}\"
 reg add {subkey} /f /v Version /t REG_SZ /d \"{version}\"
 reg add {subkey} /f /v BuildDate /t REG_SZ /d \"{build_date}\"
 reg add {subkey} /f /v InstallLocation /t REG_SZ /d \"{path}\"
-reg add {subkey} /f /v Publisher /t REG_SZ /d \"{app_name}\"
+reg add {subkey} /f /v Publisher /t REG_SZ /d \"{company}\"
+reg add {subkey} /f /v URLInfoAbout /t REG_SZ /d \"{website}\"
 reg add {subkey} /f /v VersionMajor /t REG_DWORD /d {version_major}
 reg add {subkey} /f /v VersionMinor /t REG_DWORD /d {version_minor}
 reg add {subkey} /f /v VersionBuild /t REG_DWORD /d {version_build}
@@ -1839,12 +1833,15 @@ copy /Y \"{tmp_path}\\Uninstall {app_name}.lnk\" \"{path}\\\"
 {sleep}
     ",
         display_icon = shortcut_icon_location.as_deref().unwrap_or(exe.as_str()),
+        company = crate::distribution::COMPANY,
+        website = crate::distribution::WEBSITE,
         nested_exe = escape_nested_cmd_ampersands(&exe),
         version = crate::VERSION.replace("-", "."),
         build_date = crate::BUILD_DATE,
         sleep = if debug { "timeout 300" } else { "" },
         dels = if debug { "" } else { &dels },
         copy_exe = copy_exe_cmd(&src_exe, &exe, &path)?,
+        rename_exe = rename_exe_cmd(&src_exe, &path)?,
         import_config = get_import_config(&exe),
     );
     run_cmds(
@@ -1918,11 +1915,9 @@ fn get_uninstall(kill_self: bool, uninstall_printer: bool) -> ResultType<String>
         bail!("MSI product code was not found in {subkey}");
     }
 
-    let mut uninstall_cert_cmd = "".to_string();
     let mut uninstall_printer_cmd = "".to_string();
     if let Ok(exe) = std::env::current_exe() {
         if let Some(exe_path) = exe.to_str() {
-            uninstall_cert_cmd = format!("\"{}\" --uninstall-cert", exe_path);
             if uninstall_printer {
                 uninstall_printer_cmd = format!("\"{}\" --uninstall-remote-printer", &exe_path);
             }
@@ -1932,16 +1927,13 @@ fn get_uninstall(kill_self: bool, uninstall_printer: bool) -> ResultType<String>
         "
     {before_uninstall}
     {uninstall_printer_cmd}
-    {uninstall_cert_cmd}
     reg delete {subkey} /f
-    {uninstall_amyuni_idd}
     if exist \"{path}\" rd /s /q \"{path}\"
     if exist \"{start_menu}\" rd /s /q \"{start_menu}\"
     if exist \"%PUBLIC%\\Desktop\\{app_name}.lnk\" del /f /q \"%PUBLIC%\\Desktop\\{app_name}.lnk\"
     if exist \"%PROGRAMDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\{app_name} Tray.lnk\" del /f /q \"%PROGRAMDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\{app_name} Tray.lnk\"
     ",
         before_uninstall=get_before_uninstall(kill_self)?,
-        uninstall_amyuni_idd=get_uninstall_amyuni_idd(),
         app_name = crate::get_app_name(),
     ))
 }
@@ -2082,8 +2074,8 @@ fn get_public_base_dir() -> PathBuf {
 #[inline]
 pub fn get_custom_client_staging_dir() -> PathBuf {
     get_public_base_dir()
-        .join("RustDesk")
-        .join("RustDeskCustomClientStaging")
+        .join(crate::distribution::NAME)
+        .join("CustomClientStaging")
 }
 
 /// Removes the custom client staging directory.
@@ -4070,7 +4062,8 @@ pub fn handle_service_control() -> Option<std::process::ExitCode> {
         std::process::ExitCode::SUCCESS
     } else {
         eprintln!(
-            "RustDesk service control failed: {}",
+            "{} service control failed: {}",
+            crate::distribution::NAME,
             std::io::Error::from_raw_os_error(error as i32)
         );
         std::process::ExitCode::FAILURE
@@ -4103,7 +4096,9 @@ fn service_control_command(operation: &str, exe: &str, installed_now: bool) -> R
     }
     validate_install_value(exe)?;
     let executable_argument = if is_create {
-        format!(" \"{exe}\"")
+        let description = service_description();
+        validate_install_value(&description)?;
+        format!(" \"{exe}\" \"{description}\"")
     } else {
         String::new()
     };
@@ -4111,6 +4106,13 @@ fn service_control_command(operation: &str, exe: &str, installed_now: bool) -> R
         "start \"\" /b /wait \"{exe}\" --service-control {operation} \"{app_name}\"{executable_argument}\r\n\
          if not \"%errorlevel%\"==\"0\" exit /b %errorlevel%"
     ))
+}
+
+fn service_description() -> String {
+    format!(
+        "Serviço de acesso remoto {} - {}",
+        crate::distribution::NAME, crate::distribution::COMPANY
+    )
 }
 
 fn get_import_config(exe: &str) -> String {
@@ -4126,7 +4128,7 @@ fn get_import_config(exe: &str) -> String {
     format!("
 sc stop {app_name}
 sc delete {app_name}
-sc create {app_name} binpath= \"\\\"{exe}\\\" --import-config \\\"{config_path}\\\"\" start= auto DisplayName= \"{app_name} Service\"
+sc create {app_name} binpath= \"\\\"{exe}\\\" --import-config \\\"{config_path}\\\"\" start= auto DisplayName= \"{app_name}\"
 sc start {app_name}
 sc stop {app_name}
 sc delete {app_name}
@@ -4147,10 +4149,11 @@ if exist \"%PROGRAMDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\{ap
     } else {
         let exe = escape_nested_cmd_ampersands(exe);
         format!("
-sc create {app_name} binpath= \"\\\"{exe}\\\" --service\" start= auto DisplayName= \"{app_name} Service\"
+sc create {app_name} binpath= \"\\\"{exe}\\\" --service\" start= auto DisplayName= \"{app_name}\"
+sc description {app_name} \"{description}\"
 sc start {app_name}
 ",
-    app_name = crate::get_app_name())
+    app_name = crate::get_app_name(), description = service_description())
     }
 }
 
@@ -4250,7 +4253,7 @@ pub fn message_box(text: &str) {
         .encode_utf16()
         .chain(std::iter::once(0))
         .collect::<Vec<u16>>();
-    let caption = "RustDesk Output"
+    let caption = crate::get_app_name()
         .encode_utf16()
         .chain(std::iter::once(0))
         .collect::<Vec<u16>>();
@@ -4345,16 +4348,6 @@ impl Drop for WallPaperRemover {
     fn drop(&mut self) {
         // If the old background is a slideshow, it will be converted into an image. AnyDesk does the same.
         allow_err!(Self::set_wallpaper(Some(self.old_path.clone())));
-    }
-}
-
-fn get_uninstall_amyuni_idd() -> String {
-    match std::env::current_exe() {
-        Ok(path) => format!("\"{}\" --uninstall-amyuni-idd", path.to_str().unwrap_or("")),
-        Err(e) => {
-            log::warn!("Failed to get current exe path, cannot get command of uninstalling idd, Zzerror: {:?}", e);
-            "".to_string()
-        }
     }
 }
 

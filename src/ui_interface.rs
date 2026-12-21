@@ -367,6 +367,17 @@ pub fn get_options() -> String {
     for (k, v) in options.iter() {
         m.insert(k.into(), v.to_owned().into());
     }
+    #[cfg(windows)]
+    if options.get("relay-server").map_or(true, String::is_empty) {
+        let id = options
+            .get("custom-rendezvous-server")
+            .map(String::as_str)
+            .filter(|id| !id.is_empty())
+            .unwrap_or(crate::distribution::ID_SERVER);
+        if let Some(relay) = crate::distribution::default_relay_for(id) {
+            m.insert("relay-server".into(), relay.into());
+        }
+    }
     serde_json::to_string(&m).unwrap_or_default()
 }
 

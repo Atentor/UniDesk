@@ -525,16 +525,18 @@ namespace RemotePrinter
             WcaLog(LOGMSG_STANDARD, "Local port added successfully\n");
         }
 
-        if (getInstalledDriverVersion(RD_PRINTER_DRIVER_NAME) > 0)
+        const bool driverInstalled = getInstalledDriverVersion(RD_PRINTER_DRIVER_NAME) > 0;
+        const bool keepSharedDriver = driverInstalled && appName != RD_DEFAULT_APP_NAME;
+        if (driverInstalled)
         {
             deletePrinter(RD_PRINTER_NAME);
-            if (FALSE == uninstallDriver(RD_PRINTER_DRIVER_NAME))
+            if (!keepSharedDriver && FALSE == uninstallDriver(RD_PRINTER_DRIVER_NAME))
             {
                 WcaLog(LOGMSG_STANDARD, "Failed to uninstall previous printer driver, error (%d)\n", GetLastError());
             }
         }
 
-        if (FALSE == installDriver(RD_PRINTER_DRIVER_NAME, infFile.c_str()))
+        if (!keepSharedDriver && FALSE == installDriver(RD_PRINTER_DRIVER_NAME, infFile.c_str()))
         {
             WcaLog(LOGMSG_STANDARD, "Driver installation failed, still try to add the printer\n");
         }
@@ -559,8 +561,10 @@ namespace RemotePrinter
 
         deletePrinter(printerName.c_str());
         WcaLog(LOGMSG_STANDARD, "Deleted the printer\n");
-        uninstallDriver(RD_PRINTER_DRIVER_NAME);
-        WcaLog(LOGMSG_STANDARD, "Uninstalled the printer driver\n");
+        if (appName == RD_DEFAULT_APP_NAME) {
+            uninstallDriver(RD_PRINTER_DRIVER_NAME);
+            WcaLog(LOGMSG_STANDARD, "Uninstalled the printer driver\n");
+        }
         checkDeleteLocalPort(printerName.c_str());
         WcaLog(LOGMSG_STANDARD, "Deleted the local port\n");
     }

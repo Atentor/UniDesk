@@ -243,7 +243,9 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
           children.add(const _Printer());
           break;
         case SettingsTabKey.about:
-          children.add(const _About());
+          children.add(distributionWebsite.isEmpty
+              ? const _About()
+              : const _DistributionAbout());
           break;
       }
     }
@@ -524,8 +526,10 @@ class _GeneralState extends State<_General> {
   Widget other() {
     final incomingOnly = bind.isIncomingOnly();
     final outgoingOnly = bind.isOutgoingOnly();
-    final showAutoUpdate = (isWindows && bind.mainIsInstalled()) ||
-    (isMacOS && bind.mainIsInstalled() && bind.mainIsInstalledDaemon(prompt: false) && !bind.isCustomClient());
+    final showAutoUpdate = distributionWebsite.isEmpty &&
+        ((isWindows && bind.mainIsInstalled()) ||
+            (isMacOS && bind.mainIsInstalled() &&
+                bind.mainIsInstalledDaemon(prompt: false) && !bind.isCustomClient()));
     final children = <Widget>[
       if (!isWeb && isWindows && !incomingOnly)
         _OptionCheckBox(
@@ -2605,6 +2609,71 @@ class __PrinterState extends State<_Printer> {
         enabled: printerOptions.action != kValuePrinterIncomingJobDismiss,
       )
     ]);
+  }
+}
+
+class _DistributionAbout extends StatelessWidget {
+  const _DistributionAbout({Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return futureBuilder(
+      future: Future.wait([bind.mainGetVersion(), bind.mainGetBuildDate()]),
+      hasData: (details) {
+        final theme = Theme.of(context).textTheme;
+        return SingleChildScrollView(
+          child: _Card(title: 'About', children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                productLink(Row(mainAxisSize: MainAxisSize.min, children: [
+                  loadIcon(56),
+                  const SizedBox(width: 12),
+                  Flexible(child: Text(appName, style: theme.headlineSmall)),
+                ])),
+                const SizedBox(height: 12),
+                Text(translate('Remote access and technical support'),
+                    style: theme.titleMedium),
+                Text(distributionCompany),
+                const SizedBox(height: 12),
+                SelectableText('${translate('Version')}: ${details[0]}'),
+                SelectableText('${translate('Build Date')}: ${details[1]}'),
+                const SizedBox(height: 8),
+                productLink(Text(distributionWebsite,
+                    style: const TextStyle(decoration: TextDecoration.underline))),
+                const Divider(height: 28),
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: Text(translate('Licenses and legal information')),
+                  children: [
+                    Align(alignment: Alignment.centerLeft, child: SelectableText(
+                      '© ${DateTime.now().year} $distributionCompany\n'
+                      'RustDesk © Purslane Tech Pte. Ltd.',
+                    )),
+                    Wrap(alignment: WrapAlignment.start, children: [
+                      TextButton(
+                        onPressed: () => launchUrlString(distributionLicenseUrl),
+                        child: const Text('GNU AGPLv3'),
+                      ),
+                      TextButton(
+                        onPressed: () => showLicensePage(context: context,
+                            applicationName: appName, applicationVersion: details[0],
+                            applicationIcon: loadIcon(48)),
+                        child: Text(MaterialLocalizations.of(context).licensesPageTitle),
+                      ),
+                      TextButton(
+                        onPressed: () => launchUrlString(distributionSource),
+                        child: Text(translate('Corresponding source code')),
+                      ),
+                    ]),
+                  ],
+                ),
+              ],
+            ).marginOnly(left: _kContentHMargin),
+          ]),
+        );
+      },
+    );
   }
 }
 

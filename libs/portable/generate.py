@@ -3,6 +3,7 @@
 import os
 import optparse
 import subprocess
+from pathlib import Path
 from hashlib import md5
 import brotli
 import datetime
@@ -106,7 +107,7 @@ if __name__ == '__main__':
     parser.add_option("-o", "--output", dest="output_folder",
                       help="the root of portable packer project, default is './'")
     parser.add_option("-e", "--executable", dest="executable",
-                      help="specify startup file in --folder, default is rustdesk.exe")
+                      help="specify startup file in --folder, defaults to application.executable")
     parser.add_option("-t", "--target", dest="target",
                       help="the target used by cargo")
     parser.add_option("-l", "--level", dest="level", type="int",
@@ -124,7 +125,9 @@ if __name__ == '__main__':
     output_folder = os.path.abspath(options.output_folder or './')
 
     if not options.executable:
-        options.executable = 'rustdesk.exe'
+        import tomllib
+        with (Path(__file__).resolve().parents[2] / 'branding/config.toml').open('rb') as source:
+            options.executable = tomllib.load(source)['application']['executable']
     if not options.executable.startswith(folder):
         options.executable = folder + '/' + options.executable
     # Note: the simple check `options.executable.startswith(folder)` is incorrect.
@@ -135,6 +138,8 @@ if __name__ == '__main__':
         options.executable = os.path.join(folder, options.executable)
     folder_path = os.path.abspath(folder)
     exe: str = os.path.abspath(options.executable)
+    if not options.package and not os.path.isfile(exe):
+        parser.error(f"Arquivo executável ausente: {exe}")
     try:
         in_source_folder = os.path.commonpath([folder_path, exe]) == folder_path
     except ValueError:

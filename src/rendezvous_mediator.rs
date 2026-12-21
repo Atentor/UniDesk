@@ -320,10 +320,6 @@ impl RendezvousMediator {
             }
         }
         crate::hbbs_http::sync::start();
-        #[cfg(target_os = "windows")]
-        if crate::platform::is_installed() && crate::is_server() {
-            crate::updater::start_auto_update();
-        }
         check_zombie();
         let server = new_server();
         if config::option2bool("stop-service", &Config::get_option("stop-service")) {
@@ -693,6 +689,8 @@ impl RendezvousMediator {
     }
 
     pub async fn start(server: ServerPtr, host: String) -> ResultType<()> {
+        #[cfg(windows)]
+        crate::distribution::validate_server_key(&crate::get_key(true).await)?;
         log::info!("start rendezvous mediator of {}", host);
         //If the investment agent type is http or https, then tcp forwarding is enabled.
         if (cfg!(debug_assertions) && option_env!("TEST_TCP").is_some())
@@ -1374,6 +1372,12 @@ impl RendezvousMediator {
 
     fn get_relay_server(&self, provided_by_rendezvous_server: String) -> String {
         let mut relay_server = Config::get_option("relay-server");
+        #[cfg(windows)]
+        if relay_server.is_empty() {
+            if let Some(relay) = crate::distribution::default_relay_for(&self.host) {
+                return relay.to_owned();
+            }
+        }
         if relay_server.is_empty() {
             relay_server = provided_by_rendezvous_server;
         }

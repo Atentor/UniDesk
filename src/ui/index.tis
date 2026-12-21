@@ -12,6 +12,7 @@ const disable_installation = handler.is_disable_installation();
 const disable_account = handler.is_disable_account();
 const disable_settings = handler.is_disable_settings();
 const is_custom_client = handler.is_custom_client();
+const product_website = handler.get_builtin_option("unidesk-website");
 const disable_ab = handler.is_disable_ab();
 const hide_server_settings = handler.get_builtin_option("hide-server-settings") == "Y";
 const hide_proxy_settings = handler.get_builtin_option("hide-proxy-settings") == "Y";
@@ -547,7 +548,7 @@ class MyIdMenu: Reactor.Component {
                 <div .separator />
                 <li #allow-darktheme><span>{svg_checkmark}</span>{translate('Dark Theme')}</li>
                 <Languages />
-                {disable_installation ? "" : <li #allow-auto-update><span>{svg_checkmark}</span>{translate('Auto update')}</li>} 
+                {(disable_installation || product_website) ? "" : <li #allow-auto-update><span>{svg_checkmark}</span>{translate('Auto update')}</li>}
                 <li #about>{translate('About')} {" "}{handler.get_app_name()}</li>
             </menu>
         </popup>;
@@ -599,6 +600,27 @@ class MyIdMenu: Reactor.Component {
 
     function showAbout() {
         var name = handler.get_app_name();
+        if (product_website) {
+            var company = handler.get_builtin_option("unidesk-company");
+            var source = handler.get_builtin_option("unidesk-source");
+            msgbox("custom-nocancel-nook-hasclose", translate("About") + " " + name,
+                "<div style='line-height:1.7em'>" +
+                "<img .custom-event style='size:48dip;cursor:pointer' url='" + product_website + "' src='" + handler.get_icon() + "'/>" +
+                "<div .link .custom-event url='" + product_website + "'>" + name + "</div>" +
+                "<div>" + translate("Remote access and technical support") + "</div>" +
+                "<div>" + translate("Version") + " " + handler.get_version() + "</div>" +
+                "<div>" + translate("Build Date") + " " + handler.get_build_date() + "</div>" +
+                "<div .link .custom-event url='" + product_website + "'>" + product_website + "</div>" +
+                "<div>&copy; " + (new Date()).year + " " + company + "</div>" +
+                "<details><summary>" + translate("Licenses and legal information") + "</summary>" +
+                "<div>RustDesk · Purslane Tech Pte. Ltd. e colaboradores</div>" +
+                "<div .link .custom-event url='https://www.gnu.org/licenses/agpl-3.0.html'>GNU AGPL v3</div>" +
+                "<div .link .custom-event url='" + source + "'>" + translate("Corresponding source code") + "</div></details></div>",
+                "", function(el) {
+                    if (el && el.attributes && el.attributes["url"]) handler.open_url(el.attributes["url"]);
+                }, 410, get_msgbox_width());
+            return;
+        }
         msgbox("custom-nocancel-nook-hasclose", translate("About") + " " + name, "<div style='line-height: 2em'> \
             <div>Version: " + handler.get_version() + " \
             <div>Fingerprint: " + handler.get_fingerprint() + " \
@@ -717,7 +739,7 @@ class App: Reactor.Component
             <div .app>
                     <div .left-pane style={incoming_only ? "width:*" : ""}>
                     <div>
-                        {is_custom_client && handler.get_builtin_option("hide-powered-by-me") != "Y" ? <div .link #powered-by style="opacity:0.5;font-size:0.8em;text-decoration:underline">{translate('powered_by_me')}</div> : ""}
+                        {product_website ? <div .link #powered-by>{handler.get_app_name()}</div> : is_custom_client && handler.get_builtin_option("hide-powered-by-me") != "Y" ? <div .link #powered-by style="opacity:0.5;font-size:0.8em;text-decoration:underline">{translate('powered_by_me')}</div> : ""}
                         <div .title style="flow:horizontal; position:relative; height:1.6em; line-height:1.6em">
                             <span>{translate('Your Desktop')}</span>
                             {outgoing_only ? <span .link #open-settings style="position:absolute; right:0; bottom:0; transform:scale(0.6); transform-origin:right bottom; opacity:0.85">{svg_menu}</span> : ""}
@@ -837,6 +859,7 @@ class UpdateMe: Reactor.Component {
     }
 
     event click $(#install-me) {
+        if (product_website) { handler.open_url(product_website); return; }
         handler.open_url("https://rustdesk.com/download");
         return;
         if (!is_win) {
@@ -1350,7 +1373,7 @@ event change $(#msgbox input[name='confirmation']) {
 $(body).content(<div style="size:*"><App /><div #msgbox /></div>);
 
 event click $(#powered-by) {
-    handler.open_url("https://rustdesk.com");
+    handler.open_url(product_website || "https://rustdesk.com");
 }
 
 event click $(#open-settings) (_, me) {

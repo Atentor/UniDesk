@@ -16,8 +16,8 @@ class Install: Reactor.Component {
             </div>
             <div><button|checkbox #startmenu {startmenu_shortcuts}>{translate('Create start menu shortcuts')}</button></div>
             <div><button|checkbox #desktopicon {desktop_icon}>{translate('Create desktop icon')}</button></div>
-            <div #agreement .link style="margin-top: 2em;">{translate('End-user license agreement')}</div>
-            <div>{translate('agreement_tip')}</div>
+            <div #agreement .link style="margin-top: 2em;">{handler.get_builtin_option("unidesk-website") ? "GNU AGPLv3" : translate('End-user license agreement')}</div>
+            {!handler.get_builtin_option("unidesk-website") && <div>{translate('agreement_tip')}</div>}
             <div style="height: 1px; background: gray; margin-top: 1em" />
             <div style="text-align: right;">
                 <progress style={"color:" + color} style="display: none" /> 
@@ -50,7 +50,7 @@ class Install: Reactor.Component {
     }
 
     event click $(#agreement) {
-        view.open_url("https://rustdesk.com/privacy");
+        view.open_url(handler.get_builtin_option("unidesk-website") ? "https://www.gnu.org/licenses/agpl-3.0.html" : "https://rustdesk.com/privacy");
     }
 
     event click $(#submit) {

@@ -1,3 +1,6 @@
+#[path = "branding/build_config.rs"]
+mod distribution;
+
 #[cfg(windows)]
 fn build_windows() {
     let file = "src/platform/windows.cc";
@@ -28,10 +31,23 @@ fn build_mac() {
 }
 
 #[cfg(all(windows, feature = "inline"))]
-fn build_manifest() {
+fn build_manifest(app: &hbb_common::toml::Value) {
     use std::io::Write;
     if std::env::var("PROFILE").unwrap() == "release" {
         let mut res = winres::WindowsResource::new();
+        for (property, field) in [
+            ("ProductName", "name"),
+            ("InternalName", "name"),
+            ("FileDescription", "description"),
+            ("CompanyName", "company"),
+            ("OriginalFilename", "executable"),
+            ("Website", "website"),
+        ] {
+            let value = app[field]
+                .as_str()
+                .unwrap_or_else(|| panic!("Campo inválido: application.{field}"));
+            res.set(property, value);
+        }
         res.set_icon("res/icon.ico")
             .set_language(winapi::um::winnt::MAKELANGID(
                 winapi::um::winnt::LANG_ENGLISH,
@@ -91,10 +107,11 @@ fn install_android_deps() {
 }
 
 fn main() {
+    let _profile = distribution::configure();
     hbb_common::gen_version();
     install_android_deps();
     #[cfg(all(windows, feature = "inline"))]
-    build_manifest();
+    build_manifest(&_profile["application"]);
     #[cfg(windows)]
     build_windows();
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap();

@@ -3804,26 +3804,44 @@ Color? disabledTextColor(BuildContext context, bool enabled) {
       : Theme.of(context).textTheme.titleLarge?.color?.withOpacity(0.6);
 }
 
+String get distributionCompany =>
+    bind.mainGetBuildinOption(key: 'unidesk-company');
+String get distributionWebsite =>
+    bind.mainGetBuildinOption(key: 'unidesk-website');
+String get distributionSource =>
+    bind.mainGetBuildinOption(key: 'unidesk-source');
+const distributionLicenseUrl = 'https://www.gnu.org/licenses/agpl-3.0.html';
+
+Widget productLink(Widget child) {
+  final website = distributionWebsite;
+  if (website.isEmpty) return child;
+  return Tooltip(
+    message: website,
+    child: InkWell(onTap: () => launchUrl(Uri.parse(website)), child: child),
+  );
+}
+
 Widget loadPowered(BuildContext context) {
   if (bind.mainGetBuildinOption(key: "hide-powered-by-me") == 'Y') {
     return SizedBox.shrink();
   }
+  final website = distributionWebsite;
   return MouseRegion(
     cursor: SystemMouseCursors.click,
     child: GestureDetector(
-      onTap: () {
-        launchUrl(Uri.parse('https://rustdesk.com'));
-      },
+      onTap: () => launchUrl(Uri.parse(
+          website.isEmpty ? 'https://rustdesk.com' : website)),
       child: Opacity(
-          opacity: 0.5,
-          child: Text(
-            translate("powered_by_me"),
-            overflow: TextOverflow.clip,
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(fontSize: 9, decoration: TextDecoration.underline),
-          )),
+        opacity: 0.5,
+        child: Text(
+          website.isEmpty ? translate("powered_by_me") : distributionCompany,
+          overflow: TextOverflow.clip,
+          style: Theme.of(context)
+              .textTheme
+              .bodySmall
+              ?.copyWith(fontSize: 9, decoration: TextDecoration.underline),
+        ),
+      ),
     ),
   ).marginOnly(top: 6);
 }
@@ -3893,17 +3911,15 @@ class _LogoState extends State<_Logo> {
 }
 
 // max 300 x 60
-Widget loadLogo() => const _Logo();
+Widget loadLogo() => productLink(const _Logo());
 
 Widget loadIcon(double size) {
   return Image.asset('assets/icon.png',
       width: size,
       height: size,
-      errorBuilder: (ctx, error, stackTrace) => SvgPicture.asset(
-            'assets/icon.svg',
-            width: size,
-            height: size,
-          ));
+      errorBuilder: (ctx, error, stackTrace) => distributionWebsite.isEmpty
+          ? SvgPicture.asset('assets/icon.svg', width: size, height: size)
+          : SizedBox.square(dimension: size));
 }
 
 var imcomingOnlyHomeSize = Size(280, 300);

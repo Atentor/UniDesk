@@ -157,6 +157,10 @@ class _InstallPageBodyState extends State<_InstallPageBody>
   Widget build(BuildContext context) {
     final double em = 13;
     final isDarkTheme = MyTheme.currentThemeMode() == ThemeMode.dark;
+    final branded = distributionWebsite.isNotEmpty;
+    final licenseUrl = branded
+        ? distributionLicenseUrl
+        : 'https://rustdesk.com/privacy.html';
     return Scaffold(
         backgroundColor: null,
         body: SingleChildScrollView(
@@ -232,15 +236,16 @@ class _InstallPageBodyState extends State<_InstallPageBody>
                               .marginOnly(bottom: em),
                           InkWell(
                             hoverColor: Colors.transparent,
-                            onTap: () => launchUrlString(
-                                'https://rustdesk.com/privacy.html'),
+                            onTap: () => launchUrlString(licenseUrl),
                             child: Tooltip(
-                              message: 'https://rustdesk.com/privacy.html',
+                              message: licenseUrl,
                               child: Row(children: [
                                 Icon(Icons.launch_outlined, size: 16)
                                     .marginOnly(right: 5),
                                 Text(
-                                  translate('End-user license agreement'),
+                                  branded
+                                      ? 'GNU AGPLv3'
+                                      : translate('End-user license agreement'),
                                   style: const TextStyle(
                                       decoration: TextDecoration.underline),
                                 )

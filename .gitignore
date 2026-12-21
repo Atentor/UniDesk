@@ -15,6 +15,10 @@ src/version.rs
 cert.pfx
 *.bak
 *png
+!/Logo.png
+!/branding/icons/*.png
+!/flutter/assets/icon.png
+!/flutter/assets/logo.png
 *svg
 *jpg
 sciter.dll
@@ -60,4 +64,7 @@ flutter/web/
 /third_party/libdrmtap/
 # Local git worktrees
 .worktrees/
+/dist/
+/logs/
+/libs/portable/app_metadata.toml
 flutter/*.sh

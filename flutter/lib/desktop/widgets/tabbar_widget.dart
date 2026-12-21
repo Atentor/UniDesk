@@ -648,18 +648,18 @@ class _DesktopTabState extends State<DesktopTab>
                         )),
                     Offstage(
                       offstage: kUseCompatibleUiMode || isMacOS,
-                      child: Row(children: [
+                      child: productLink(Row(children: [
                         Offstage(
                           offstage: !showLogo,
                           child: loadIcon(16),
                         ),
                         Offstage(
                             offstage: !showTitle,
-                            child: const Text(
-                              "RustDesk",
-                              style: TextStyle(fontSize: 13),
+                            child: Text(
+                              appName,
+                              style: const TextStyle(fontSize: 13),
                             ).marginOnly(left: 2))
-                      ]).marginOnly(
+                      ])).marginOnly(
                         left: 5,
                         right: 10,
                       ),

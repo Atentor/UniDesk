@@ -129,6 +129,8 @@ pub fn init_sodium() {
 }
 
 pub fn global_init() -> bool {
+    #[cfg(windows)]
+    crate::distribution::initialize();
     init_sodium();
     #[cfg(all(target_os = "linux", feature = "drm"))]
     crate::platform::linux::dispatch_wayland_display_probe();
@@ -1186,6 +1188,10 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
 // Because the url is always `https://api.rustdesk.com/version/latest`.
 #[tokio::main(flavor = "current_thread")]
 pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
+    if cfg!(windows) {
+        clear_software_update_url();
+        return Ok(());
+    }
     let (request, url) =
         hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_CLIENT.to_string());
     let proxy_conf = Config::get_socks();
@@ -1304,6 +1310,13 @@ fn get_api_server_(api: String, custom: String) -> String {
         return api.to_owned();
     }
     let s0 = get_custom_rendezvous_server(custom);
+    #[cfg(windows)]
+    if s0.is_empty()
+        || socket_client::check_port(&s0, config::RENDEZVOUS_PORT)
+            .eq_ignore_ascii_case(crate::distribution::ID_SERVER)
+    {
+        return String::new();
+    }
     if !s0.is_empty() {
         let s = crate::increase_port(&s0, -2);
         if s == s0 {
@@ -2193,16 +2206,19 @@ pub async fn get_key(sync: bool) -> String {
         }
     }
     #[cfg(target_os = "ios")]
-    let mut key = Config::get_option("key");
+    let key = Config::get_option("key");
     #[cfg(not(target_os = "ios"))]
-    let mut key = if sync {
+    let key = if sync {
         Config::get_option("key")
     } else {
         let mut options = crate::ipc::get_options_async().await;
         options.remove("key").unwrap_or_default()
     };
     if key.is_empty() {
-        key = config::RS_PUB_KEY.to_owned();
+        #[cfg(windows)]
+        return crate::distribution::PUBLIC_KEY.to_owned();
+        #[cfg(not(windows))]
+        return config::RS_PUB_KEY.to_owned();
     }
     key
 }

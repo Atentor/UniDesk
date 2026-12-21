@@ -473,6 +473,8 @@ impl Client {
             (peer, "", key, token)
         };
         let (rendezvous_server, servers, contained) = if other_server.is_empty() {
+            #[cfg(windows)]
+            crate::distribution::validate_server_key(key)?;
             crate::get_rendezvous_server(1_000).await
         } else {
             if other_server == PUBLIC_SERVER {

@@ -206,7 +206,7 @@ UINT __stdcall RemoveRuntimeGeneratedFiles(
     }
 
     WcaLog(LOGMSG_STANDARD, "Removing runtime-generated files from install folder: %ls", installFolder);
-    DeleteRuntimeGeneratedFile(installFolder, L"RuntimeBroker_rustdesk.exe");
+    DeleteRuntimeGeneratedFile(installFolder, L"RuntimeBroker_UniDesk.exe");
 
 LExit:
     ReleaseStr(pwzData);
@@ -506,8 +506,7 @@ UINT __stdcall CreateStartService(__in MSIHANDLE hInstall)
     LPWSTR pwzData = NULL;
     LPWSTR svcName = NULL;
     LPWSTR svcBinary = NULL;
-    wchar_t szSvcDisplayName[500] = { 0 };
-    DWORD cchSvcDisplayName = sizeof(szSvcDisplayName) / sizeof(szSvcDisplayName[0]);
+    LPWSTR description = NULL;
 
     hr = WcaInitialize(hInstall, "CreateStartService");
     ExitOnFailure(hr, "Failed to initialize");
@@ -522,7 +521,11 @@ UINT __stdcall CreateStartService(__in MSIHANDLE hInstall)
     WcaLog(LOGMSG_STANDARD, "Try create start service : %ls", svcParams);
 
     svcName = svcParams;
-    svcBinary = wcschr(svcParams, L';');
+    description = wcschr(svcParams, L';');
+    if (description != NULL) {
+        *description++ = L'\0';
+        svcBinary = wcschr(description, L';');
+    }
     if (svcBinary == NULL) {
         WcaLog(LOGMSG_STANDARD, "Failed to find binary : %ls", svcParams);
         goto LExit;
@@ -530,9 +533,7 @@ UINT __stdcall CreateStartService(__in MSIHANDLE hInstall)
     svcBinary[0] = L'\0';
     svcBinary += 1;
 
-    hr = StringCchPrintfW(szSvcDisplayName, cchSvcDisplayName, L"%ls Service", svcName);
-    ExitOnFailure(hr, "Failed to compose a resource identifier string");
-    if (MyCreateServiceW(svcName, szSvcDisplayName, svcBinary)) {
+    if (MyCreateServiceW(svcName, svcName, svcBinary)) {
         WcaLog(LOGMSG_STANDARD, "Service \"%ls\" is created.", svcName);
         if (MyStartServiceW(svcName)) {
             WcaLog(LOGMSG_STANDARD, "Service \"%ls\" is started.", svcName);
@@ -550,7 +551,17 @@ UINT __stdcall CreateStartService(__in MSIHANDLE hInstall)
     }
     else {
         WcaLog(LOGMSG_STANDARD, "Service \"%ls\" is not running, try create and start service by shell", svcName);
-        TryCreateStartServiceByShell(svcName, svcBinary, szSvcDisplayName);
+        TryCreateStartServiceByShell(svcName, svcBinary, svcName);
+    }
+    {
+        SC_HANDLE manager = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT);
+        SC_HANDLE service = manager ? OpenServiceW(manager, svcName, SERVICE_CHANGE_CONFIG) : NULL;
+        SERVICE_DESCRIPTIONW info = { description };
+        if (!service || !ChangeServiceConfig2W(service, SERVICE_CONFIG_DESCRIPTION, &info)) {
+            WcaLog(LOGMSG_STANDARD, "Failed to set service description (%lu)", GetLastError());
+        }
+        if (service) CloseServiceHandle(service);
+        if (manager) CloseServiceHandle(manager);
     }
 
 LExit:

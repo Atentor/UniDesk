@@ -83,13 +83,13 @@ inline DWORD RemoveService(const wchar_t* name) {
 }
 
 inline DWORD InstallService(const wchar_t* name, const wchar_t* executable,
+                            wchar_t* description,
                             bool rollback_on_failure) {
   if (!*executable || wcschr(executable, L'"')) {
     return ERROR_INVALID_PARAMETER;
   }
   const std::wstring binary_path =
       L"\"" + std::wstring(executable) + L"\" --service";
-  const std::wstring display_name = std::wstring(name) + L" Service";
   ServiceHandle manager(
       OpenSCManagerW(nullptr, nullptr,
                      SC_MANAGER_CONNECT | SC_MANAGER_CREATE_SERVICE),
@@ -98,8 +98,8 @@ inline DWORD InstallService(const wchar_t* name, const wchar_t* executable,
     return GetLastError();
   }
   ServiceHandle service(
-      CreateServiceW(manager.get(), name, display_name.c_str(),
-                     SERVICE_START | DELETE, SERVICE_WIN32_OWN_PROCESS,
+      CreateServiceW(manager.get(), name, name,
+                     SERVICE_START | SERVICE_CHANGE_CONFIG | DELETE, SERVICE_WIN32_OWN_PROCESS,
                      SERVICE_AUTO_START, SERVICE_ERROR_NORMAL,
                      binary_path.c_str(), nullptr,
                      nullptr, nullptr, nullptr, nullptr),
@@ -108,10 +108,24 @@ inline DWORD InstallService(const wchar_t* name, const wchar_t* executable,
   // --after-install can reuse a registration. Preserve its executable and
   // account, as the previous create-then-start script did.
   if (!service && GetLastError() == ERROR_SERVICE_EXISTS) {
-    service.reset(OpenServiceW(manager.get(), name, SERVICE_START));
+    service.reset(OpenServiceW(manager.get(), name, SERVICE_START | SERVICE_CHANGE_CONFIG));
   }
   if (!service) {
     return GetLastError();
+  }
+  if (!created && !ChangeServiceConfigW(service.get(), SERVICE_NO_CHANGE, SERVICE_NO_CHANGE,
+                                        SERVICE_NO_CHANGE, nullptr, nullptr, nullptr, nullptr,
+                                        nullptr, nullptr, name)) {
+    return GetLastError();
+  }
+  SERVICE_DESCRIPTIONW service_description{description};
+  if (description && !ChangeServiceConfig2W(service.get(), SERVICE_CONFIG_DESCRIPTION,
+                                            &service_description)) {
+    const DWORD error = GetLastError();
+    if (created) {
+      DeleteService(service.get());
+    }
+    return error;
   }
   if (StartServiceW(service.get(), 0, nullptr)) {
     return ERROR_SUCCESS;
@@ -141,8 +155,9 @@ inline DWORD RunCommand(int count, wchar_t** args) {
   const std::wstring_view operation(args[2]);
   const bool rollback_on_failure = operation == L"create-service-with-rollback";
   if ((operation == L"create-service" || rollback_on_failure) &&
-      count == kInstallArgumentCount) {
-    return InstallService(args[3], args[4], rollback_on_failure);
+      (count == kInstallArgumentCount || count == kInstallArgumentCount + 1)) {
+    return InstallService(args[3], args[4], count > kInstallArgumentCount ? args[5] : nullptr,
+                          rollback_on_failure);
   }
   if (operation == L"remove" && count == kRemoveArgumentCount) {
     return RemoveService(args[3]);
@@ -172,7 +187,7 @@ inline std::optional<DWORD> HandleCommand(const wchar_t* command_line) {
   LocalFree(args);
   if (result != ERROR_SUCCESS) {
     std::fwprintf(stderr,
-                  L"RustDesk service control failed with Windows error %lu\n",
+                  L"Service control failed with Windows error %lu\n",
                   result);
   }
   return result;

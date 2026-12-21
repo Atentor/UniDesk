@@ -2055,7 +2055,10 @@ pub async fn io_loop<T: InvokeUiSession>(handler: Session<T>, round: u32) {
                 || handler.args[2].parse::<i32>().unwrap_or(0) <= 0
                 || port <= 0
             {
-                handler.on_error("Invalid arguments, usage:<br><br> rustdesk --port-forward remote-id listen-port remote-host remote-port");
+                handler.on_error(&format!(
+                    "Invalid arguments, usage:<br><br> {} --port-forward remote-id listen-port remote-host remote-port",
+                    if cfg!(windows) { crate::get_app_name() } else { "rustdesk".to_owned() }
+                ));
             }
             let remote_host = handler.args[1].clone();
             let remote_port = handler.args[2].parse::<i32>().unwrap_or(0);

@@ -2,6 +2,9 @@
 //
 #pragma code_page(65001)
 #include "resource.h"
+#ifndef UNIDESK_PRODUCT
+#include "unidesk_brand.h"
+#endif
 
 #define APSTUDIO_READONLY_SYMBOLS
 /////////////////////////////////////////////////////////////////////////////
@@ -52,7 +55,7 @@ END
 
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems.
-IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
+IDI_APP_ICON            ICON                    UNIDESK_ICON
 
 
 /////////////////////////////////////////////////////////////////////////////
@@ -89,13 +92,14 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "Purslane Tech Pte. Ltd." "\0"
-            VALUE "FileDescription", "RustDesk Remote Desktop" "\0"
+            VALUE "CompanyName", UNIDESK_COMPANY "\0"
+            VALUE "FileDescription", UNIDESK_DESCRIPTION "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "rustdesk" "\0"
+            VALUE "InternalName", UNIDESK_INTERNAL "\0"
             VALUE "LegalCopyright", "Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved." "\0"
-            VALUE "OriginalFilename", "rustdesk.exe" "\0"
-            VALUE "ProductName", "RustDesk" "\0"
+            VALUE "OriginalFilename", UNIDESK_FILENAME "\0"
+            VALUE "ProductName", UNIDESK_PRODUCT "\0"
+            VALUE "Website", UNIDESK_WEBSITE "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

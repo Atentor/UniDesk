@@ -56,7 +56,7 @@ pub fn core_main() -> Option<CoreMainAction> {
     if !crate::common::global_init() {
         return None;
     }
-    #[cfg(not(all(target_os = "linux", feature = "drm")))]
+    #[cfg(not(any(windows, all(target_os = "linux", feature = "drm"))))]
     crate::load_custom_client();
     #[cfg(windows)]
     if !crate::platform::windows::bootstrap() {
@@ -224,7 +224,6 @@ pub fn core_main() -> Option<CoreMainAction> {
 
         #[cfg(windows)]
         {
-            crate::platform::try_remove_temp_update_files();
             hbb_common::config::PeerConfig::preload_peers();
         }
         std::thread::spawn(move || crate::start_server(false, no_server));
@@ -260,19 +259,12 @@ pub fn core_main() -> Option<CoreMainAction> {
                     return None;
                 }
 
-                let text = match crate::platform::prepare_custom_client_update() {
-                    Err(e) => {
-                        log::error!("Error preparing custom client update: {}", e);
+                let text = match platform::update_me(false) {
+                    Ok(_) => "Updated successfully!".to_string(),
+                    Err(err) => {
+                        log::error!("Failed with error: {err}");
                         "Update failed!".to_string()
                     }
-                    Ok(false) => "Update failed!".to_string(),
-                    Ok(true) => match platform::update_me(false) {
-                        Ok(_) => "Updated successfully!".to_string(),
-                        Err(err) => {
-                            log::error!("Failed with error: {err}");
-                            "Update failed!".to_string()
-                        }
-                    },
                 };
                 Toast::new(Toast::POWERSHELL_APP_ID)
                     .title(&config::APP_NAME.read().unwrap())
@@ -357,8 +349,12 @@ pub fn core_main() -> Option<CoreMainAction> {
             } else if args[0] == "--uninstall-remote-printer" {
                 #[cfg(windows)]
                 if crate::platform::is_win_10_or_greater() {
-                    remote_printer::uninstall_printer(&crate::get_app_name());
-                    log::info!("Remote printer uninstalled");
+                    let app_name = crate::get_app_name();
+                    match remote_printer::is_rd_printer_installed(&app_name) {
+                        Ok(true) => remote_printer::uninstall_printer(&app_name),
+                        Ok(false) => {}
+                        Err(err) => log::warn!("Failed to check {app_name} printer: {err}"),
+                    }
                 }
                 return None;
             }
