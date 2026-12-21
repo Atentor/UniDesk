@@ -10,8 +10,8 @@ O UniDesk é a distribuição da Atentor para acesso remoto e suporte técnico a
 |---|---|---|
 | Produto e mantenedora | UniDesk · Atentor | Janela, processo, serviço, instalador e recursos do Windows |
 | Site | https://atentor.com | Logo e nome clicáveis, tela Sobre e propriedades de instalação |
-| Servidor de ID | `rustdesk.atentor.com:21116` | Registro e sinalização pelo hbbs |
-| Relay | `rustdesk.atentor.com:21117` | Retransmissão pelo hbbr |
+| Servidor de ID | `srvunidesk.atentor.com:21116` | Registro e sinalização pelo hbbs |
+| Relay | `srvunidesk.atentor.com:21117` | Retransmissão pelo hbbr |
 | API | Vazia | O perfil OSS da Atentor dispensa servidor de API |
 | Idioma inicial | Português do Brasil | A preferência salva pelo usuário tem prioridade |
 | Atualização automática | Desabilitada | Atualização manual com binário da Atentor |

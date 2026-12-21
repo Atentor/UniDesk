@@ -8,8 +8,8 @@ executable = "UniDesk.exe"
 portable = "UniDesk-Portable.exe"
 
 [server]
-id = "rustdesk.atentor.com:21116"
-relay = "rustdesk.atentor.com:21117"
+id = "srvunidesk.atentor.com:21116"
+relay = "srvunidesk.atentor.com:21117"
 api = ""
 public_key = "VVcyYix0amEiYeAOMxxxjwcCMxyIFCj5rwp3HwcBEjk="
 
